@@ -56,6 +56,8 @@ describe('word scramble', () => {
     const g = new Scramble(THEMES[1], 3);
     expect(g.list.length).toBe(SCRAMBLE_WORDS);
     expect(g.guess('nope', 1)).toBe(-1);
+    const other = [...g.word].reverse().join('');
+    if (other !== g.word) { const st = g.streak; expect(g.guess(other, 1)).toBe(-2); expect(g.streak).toBe(st); }
     const fast = g.guess(g.word, 1);
     const slow = g.guess(g.word, 30);
     expect(fast).toBeGreaterThan(slow - 30);   // the second one has a streak bonus

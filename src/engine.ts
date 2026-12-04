@@ -115,10 +115,15 @@ export class Scramble {
   }
   get word() { return this.list[this.index]; }
   get done() { return this.index >= this.list.length; }
-  /** Check an answer. secs = time spent on this word. Returns points earned, or -1 if wrong. */
+  /** Check an answer. secs = time spent on this word. Returns points earned, -1 if wrong, -2 if it's an anagram that isn't the word. */
   guess(answer: string, secs: number) {
     if (this.done) return -1;
-    if (answer.toUpperCase() !== this.word) { this.streak = 0; return -1; }
+    const up = answer.toUpperCase();
+    if (up !== this.word) {
+      // the right letters in another order might be a real word too (LEMON / MELON): no penalty for that
+      if ([...up].sort().join('') === [...this.word].sort().join('')) return -2;
+      this.streak = 0; return -1;
+    }
     const speed = Math.max(0, Math.round(50 - secs * 4));
     const mult = 1 + Math.min(4, this.streak) * 0.25;
     const pts = Math.max(10, Math.round((100 + speed - this.hintsUsed * 30) * mult));

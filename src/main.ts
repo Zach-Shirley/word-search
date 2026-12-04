@@ -211,6 +211,7 @@ function checkScram() {
   const pts = scram.guess(ans, wordTime);
   if (pts < 0) {
     sfx('wrong');
+    if (pts === -2) banner(`Close! Same letters, but not the ${theme.name.toLowerCase()} word`);
     const el = $('slots'); el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake');
     setTimeout(() => { clearTiles(); }, 380);
     return;
