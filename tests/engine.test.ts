@@ -1,0 +1,70 @@
+import { describe, expect, it } from 'vitest';
+import { DIFFS, DIFF_CFG, Puzzle, SCRAMBLE_WORDS, Scramble, scramble, rng } from '../src/engine';
+import { THEMES } from '../src/words';
+
+describe('word lists', () => {
+  it('every theme has at least 20 different A–Z words of 3–9 letters', () => {
+    for (const t of THEMES) {
+      expect(new Set(t.words).size, t.name).toBeGreaterThanOrEqual(20);
+      for (const w of t.words) expect(w, t.name).toMatch(/^[A-Z]{3,9}$/);
+    }
+  });
+});
+
+describe('puzzles', () => {
+  it('every theme and difficulty places all its words on many seeds, spelled right, in allowed directions', () => {
+    for (const t of THEMES) for (const d of DIFFS) for (let seed = 1; seed <= 25; seed++) {
+      const p = new Puzzle(t, d, seed * 7919);
+      const cfg = DIFF_CFG[d];
+      expect(p.words.length, `${t.name} ${d} ${seed}`).toBe(cfg.count);
+      expect(p.grid.length).toBe(cfg.size);
+      for (const row of p.grid) { expect(row.length).toBe(cfg.size); for (const c of row) expect(c).toMatch(/^[A-Z]$/); }
+      for (const w of p.words) {
+        expect(cfg.dirs.some(([dx, dy]) => dx === w.dx && dy === w.dy)).toBe(true);
+        let s = ''; for (let i = 0; i < w.word.length; i++) s += p.grid[w.y + w.dy * i][w.x + w.dx * i];
+        expect(s).toBe(w.word);
+      }
+    }
+  });
+  it('selecting a word end to end finds it, in either direction; wrong lines do nothing', () => {
+    const p = new Puzzle(THEMES[0], 'hard', 42);
+    const w = p.words[0], ex = w.x + w.dx * (w.word.length - 1), ey = w.y + w.dy * (w.word.length - 1);
+    expect(p.select(w.x, w.y, ex, ey)?.word).toBe(w.word);
+    expect(p.select(w.x, w.y, ex, ey)).toBeNull();   // already found
+    const v = p.words[1], vx = v.x + v.dx * (v.word.length - 1), vy = v.y + v.dy * (v.word.length - 1);
+    expect(p.select(vx, vy, v.x, v.y)?.word).toBe(v.word);   // backwards drag
+    expect(p.line(0, 0, 2, 1)).toBeNull();                    // not a straight line
+    expect(p.foundCount).toBe(2);
+  });
+  it('finding every word finishes the puzzle', () => {
+    const p = new Puzzle(THEMES[3], 'medium', 9);
+    for (const w of [...p.words]) p.select(w.x, w.y, w.x + w.dx * (w.word.length - 1), w.y + w.dy * (w.word.length - 1));
+    expect(p.done).toBe(true);
+  });
+});
+
+describe('word scramble', () => {
+  it('scrambles are a real shuffle of the word and never the word itself', () => {
+    const r = rng(5);
+    for (const t of THEMES) for (const w of t.words) {
+      const s = scramble(w, r);
+      expect([...s].sort().join('')).toBe([...w].sort().join(''));
+      expect(s).not.toBe(w);
+    }
+  });
+  it('a round is 10 words; right answers score more when quick, hints cost, skips and misses break the streak', () => {
+    const g = new Scramble(THEMES[1], 3);
+    expect(g.list.length).toBe(SCRAMBLE_WORDS);
+    expect(g.guess('nope', 1)).toBe(-1);
+    const fast = g.guess(g.word, 1);
+    const slow = g.guess(g.word, 30);
+    expect(fast).toBeGreaterThan(slow - 30);   // the second one has a streak bonus
+    g.hint(); g.hint();
+    const hinted = g.guess(g.word, 30);
+    expect(hinted).toBeLessThan(slow * 1.6);
+    expect(g.streak).toBe(3);
+    g.skip(); expect(g.streak).toBe(0);
+    while (!g.done) g.guess(g.word, 5);
+    expect(g.solved).toBe(SCRAMBLE_WORDS - 1);
+  });
+});

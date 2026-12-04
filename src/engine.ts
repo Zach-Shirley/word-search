@@ -1,0 +1,133 @@
+// Word Search rules: themed words hidden in a letter grid, plus a word-scramble mode.
+import type { Theme } from './words';
+
+export type Diff = 'easy' | 'medium' | 'hard';
+export const DIFFS: Diff[] = ['easy', 'medium', 'hard'];
+export const DIFF_CFG: Record<Diff, { size: number; count: number; dirs: [number, number][] }> = {
+  easy: { size: 8, count: 6, dirs: [[1, 0], [0, 1]] },
+  medium: { size: 10, count: 8, dirs: [[1, 0], [0, 1], [1, 1], [1, -1]] },
+  hard: { size: 12, count: 10, dirs: [[1, 0], [0, 1], [1, 1], [1, -1], [-1, 0], [0, -1], [-1, -1], [-1, 1]] },
+};
+
+export function rng(seed: number) {
+  let s = seed >>> 0 || 1;
+  return () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
+}
+export function shuffle<T>(a: T[], r: () => number) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+
+// fill letters roughly as common as in English, so the grid looks like real words could hide in it
+const FILL = 'EEEEEEEEEEAAAAAAAARRRRRRRIIIIIIIOOOOOOOTTTTTTTNNNNNNNSSSSSSLLLLLCCCCUUUUDDDPPPMMMHHHGGBBFFYYWKVXZJQ';
+
+export interface Placed { word: string; x: number; y: number; dx: number; dy: number; found: boolean }
+export class Puzzle {
+  grid: string[][] = [];
+  words: Placed[] = [];
+  size: number;
+  constructor(public theme: Theme, public diff: Diff, seed = Date.now()) {
+    const cfg = DIFF_CFG[diff], r = rng(seed);
+    this.size = cfg.size;
+    for (let attempt = 0; attempt < 60; attempt++) {
+      const pool = shuffle(theme.words.filter(w => w.length <= cfg.size), r).slice(0, cfg.count);
+      if (this.tryBuild(pool.sort((a, b) => b.length - a.length), cfg.dirs, r)) break;
+    }
+    // fill the gaps
+    for (let y = 0; y < this.size; y++) for (let x = 0; x < this.size; x++) if (!this.grid[y][x]) this.grid[y][x] = FILL[Math.floor(r() * FILL.length)];
+    this.words.sort((a, b) => a.word.localeCompare(b.word));
+  }
+  private tryBuild(list: string[], dirs: [number, number][], r: () => number) {
+    const n = this.size;
+    this.grid = Array.from({ length: n }, () => Array<string>(n).fill(''));
+    this.words = [];
+    for (const word of list) {
+      let ok = false;
+      for (let tries = 0; tries < 300 && !ok; tries++) {
+        const [dx, dy] = dirs[Math.floor(r() * dirs.length)];
+        const x = Math.floor(r() * n), y = Math.floor(r() * n);
+        const ex = x + dx * (word.length - 1), ey = y + dy * (word.length - 1);
+        if (ex < 0 || ey < 0 || ex >= n || ey >= n) continue;
+        let fits = true;
+        for (let i = 0; i < word.length && fits; i++) { const c = this.grid[y + dy * i][x + dx * i]; if (c && c !== word[i]) fits = false; }
+        // don't let one word sit entirely on top of another
+        if (fits && this.words.some(p => p.dx === dx && p.dy === dy && covers(p, x, y) && covers(p, ex, ey))) fits = false;
+        if (!fits) continue;
+        for (let i = 0; i < word.length; i++) this.grid[y + dy * i][x + dx * i] = word[i];
+        this.words.push({ word, x, y, dx, dy, found: false });
+        ok = true;
+      }
+      if (!ok) return false;
+    }
+    return true;
+  }
+  /** Letters along a straight line from (x0,y0) to (x1,y1), or null if it's not a straight line. */
+  line(x0: number, y0: number, x1: number, y1: number) {
+    const dx = Math.sign(x1 - x0), dy = Math.sign(y1 - y0);
+    const lx = Math.abs(x1 - x0), ly = Math.abs(y1 - y0);
+    if (lx && ly && lx !== ly) return null;
+    const len = Math.max(lx, ly) + 1;
+    const cells: [number, number][] = [];
+    for (let i = 0; i < len; i++) cells.push([x0 + dx * i, y0 + dy * i]);
+    return { cells, text: cells.map(([x, y]) => this.grid[y][x]).join('') };
+  }
+  /** Try a selection. Returns the word found, or null. Either end can be the start. */
+  select(x0: number, y0: number, x1: number, y1: number): Placed | null {
+    const l = this.line(x0, y0, x1, y1);
+    if (!l || l.cells.length < 2) return null;
+    const back = [...l.text].reverse().join('');
+    const hit = this.words.find(p => !p.found && (
+      (p.x === x0 && p.y === y0 && p.x + p.dx * (p.word.length - 1) === x1 && p.y + p.dy * (p.word.length - 1) === y1) ||
+      (p.x === x1 && p.y === y1 && p.x + p.dx * (p.word.length - 1) === x0 && p.y + p.dy * (p.word.length - 1) === y0)));
+    // also accept the same word spelled out somewhere else by chance
+    const any = hit ?? this.words.find(p => !p.found && (p.word === l.text || p.word === back));
+    if (!any) return null;
+    any.found = true;
+    if (!hit) { const fwd = any.word === l.text; any.x = fwd ? x0 : x1; any.y = fwd ? y0 : y1; any.dx = Math.sign(fwd ? x1 - x0 : x0 - x1); any.dy = Math.sign(fwd ? y1 - y0 : y0 - y1); }
+    return any;
+  }
+  get done() { return this.words.every(w => w.found); }
+  get foundCount() { return this.words.filter(w => w.found).length; }
+}
+function covers(p: Placed, x: number, y: number) {
+  for (let i = 0; i < p.word.length; i++) if (p.x + p.dx * i === x && p.y + p.dy * i === y) return true;
+  return false;
+}
+
+// ---------------- Word Scramble ----------------
+export const SCRAMBLE_WORDS = 10;
+export function scramble(word: string, r: () => number) {
+  if (new Set(word).size < 2) return word;
+  for (let i = 0; i < 20; i++) { const s = shuffle([...word], r).join(''); if (s !== word) return s; }
+  return [...word].reverse().join('');
+}
+export class Scramble {
+  list: string[];
+  index = 0;
+  score = 0;
+  streak = 0;
+  bestStreak = 0;
+  solved = 0;
+  hintsUsed = 0;    // for the current word
+  shown: string;
+  private r: () => number;
+  constructor(public theme: Theme, seed = Date.now()) {
+    this.r = rng(seed);
+    this.list = shuffle([...new Set(theme.words)], this.r).slice(0, SCRAMBLE_WORDS);
+    this.shown = scramble(this.list[0], this.r);
+  }
+  get word() { return this.list[this.index]; }
+  get done() { return this.index >= this.list.length; }
+  /** Check an answer. secs = time spent on this word. Returns points earned, or -1 if wrong. */
+  guess(answer: string, secs: number) {
+    if (this.done) return -1;
+    if (answer.toUpperCase() !== this.word) { this.streak = 0; return -1; }
+    const speed = Math.max(0, Math.round(50 - secs * 4));
+    const mult = 1 + Math.min(4, this.streak) * 0.25;
+    const pts = Math.max(10, Math.round((100 + speed - this.hintsUsed * 30) * mult));
+    this.score += pts; this.solved++; this.streak++; this.bestStreak = Math.max(this.bestStreak, this.streak);
+    this.next();
+    return pts;
+  }
+  /** The first `n` letters given away. */
+  hint() { if (this.done || this.hintsUsed >= this.word.length - 1) return 0; this.hintsUsed++; return this.hintsUsed; }
+  skip() { if (this.done) return; this.streak = 0; this.next(); }
+  private next() { this.index++; this.hintsUsed = 0; if (!this.done) this.shown = scramble(this.word, this.r); }
+}

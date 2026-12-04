@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <meta name="theme-color" content="#14545a" />
+    <meta name="description" content="Word Search: find themed words hidden in a letter grid, or race to unscramble words in Word Scramble. Twelve themes, three sizes." />
+    <meta property="og:title" content="Word Search" />
+    <meta property="og:description" content="Themed word search puzzles and a word scramble race. Drag across letters to find every word." />
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="icon-192.png" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <title>Word Search</title>
+  </head>
+  <body>
+    <div class="hud" id="hud" hidden>
+      <div class="pill"><span id="h-theme"></span></div>
+      <div class="pill"><b id="h-progress">0/0</b></div>
+      <div class="pill">⏱ <b id="h-time">0:00</b></div>
+      <div class="spacer"></div>
+      <button class="pill" id="h-hint" type="button">💡 Hint</button>
+      <button class="pill btn-pause" id="pause" type="button" aria-label="Pause">❚❚</button>
+    </div>
+
+    <main class="screen" id="search" hidden>
+      <div class="board-wrap"><div class="board" id="board"></div></div>
+      <div class="words" id="words"></div>
+    </main>
+
+    <main class="screen scram" id="scram" hidden>
+      <p class="prompt" id="s-prompt">Unscramble the word</p>
+      <div class="slots" id="slots"></div>
+      <div class="tiles" id="tiles"></div>
+      <div class="row">
+        <button class="btn" id="s-hint" type="button">💡 Hint</button>
+        <button class="btn" id="s-clear" type="button">⌫ Clear</button>
+        <button class="btn" id="s-skip" type="button">Skip ⏭</button>
+      </div>
+    </main>
+    <div class="banner" id="banner"></div>
+
+    <section class="overlay" id="menu">
+      <div class="panel">
+        <h1 class="logo">Word <span>Search</span></h1>
+        <p class="tag">Hunt for hidden words, or race to unscramble them.</p>
+        <button class="btn primary" id="go-search" type="button">🔎 Word Search</button>
+        <button class="btn primary" id="go-scram" type="button">🔀 Word Scramble</button>
+        <button class="btn" id="how-btn" type="button">How to play</button>
+        <div class="toggles">
+          <button class="chip" id="music-btn" type="button" aria-pressed="true">♪ Music</button>
+          <button class="chip" id="sfx-btn" type="button" aria-pressed="true">🔊 Sound</button>
+        </div>
+        <p class="records" id="records"></p>
+      </div>
+    </section>
+
+    <section class="overlay" id="setup" hidden>
+      <div class="panel wide">
+        <div class="panel-head"><button class="btn ghost" id="setup-back" type="button">‹ Back</button><h2 id="setup-title">Word Search</h2></div>
+        <div id="diff-wrap">
+          <p class="sub">Size</p>
+          <div class="choice-row" id="diffs"></div>
+        </div>
+        <p class="sub">Theme</p>
+        <div class="themes" id="themes"></div>
+        <button class="btn primary" id="start" type="button">Start</button>
+      </div>
+    </section>
+
+    <section class="overlay" id="how" hidden>
+      <div class="panel">
+        <h2>How to play</h2>
+        <ul class="how">
+          <li><b>Word Search:</b> drag across the letters of a word from the list (or tap its first letter, then its last). Words go across and down; bigger puzzles also hide them diagonally and backwards.</li>
+          <li>Keyboard: <b>arrows</b> move, <b>Space</b> marks the first letter, then <b>Space</b> again on the last. <b>H</b> gives a hint (+15 seconds).</li>
+          <li><b>Word Scramble:</b> 10 jumbled words from a theme. Tap the letters (or type them) in the right order. Quick answers and streaks score more.</li>
+          <li>In Scramble: <b>Backspace</b> takes a letter back, <b>1</b> is a hint (shows the next letter), <b>2</b> skips.</li>
+          <li>Esc or P pauses. Enter plays again from the end screen.</li>
+        </ul>
+        <button class="btn primary" id="how-close" type="button">Got it</button>
+      </div>
+    </section>
+
+    <section class="overlay" id="paused" hidden>
+      <div class="panel">
+        <h2>Paused</h2>
+        <button class="btn primary" id="resume" type="button">Resume</button>
+        <button class="btn" id="restart" type="button">New puzzle</button>
+        <button class="btn" id="quit" type="button">Main menu</button>
+      </div>
+    </section>
+
+    <section class="overlay" id="end" hidden>
+      <div class="panel">
+        <h2 id="end-title">All found!</h2>
+        <p class="end-score" id="end-score"></p>
+        <p class="tag" id="end-text"></p>
+        <button class="btn primary" id="end-primary" type="button">Play again</button>
+        <button class="btn" id="end-secondary" type="button">Menu</button>
+      </div>
+    </section>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
