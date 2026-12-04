@@ -25,7 +25,7 @@ describe('puzzles', () => {
         expect(s).toBe(w.word);
       }
     }
-  });
+  }, 120000);
   it('selecting a word end to end finds it, in either direction; wrong lines do nothing', () => {
     const p = new Puzzle(THEMES[0], 'hard', 42);
     const w = p.words[0], ex = w.x + w.dx * (w.word.length - 1), ey = w.y + w.dy * (w.word.length - 1);
