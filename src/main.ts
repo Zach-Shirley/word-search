@@ -26,7 +26,7 @@ let lastTheme = '';
 let cellPx = 40;
 let cursor = { x: 0, y: 0, show: false };
 let anchor: { x: number; y: number } | null = null;
-let drag: { x: number; y: number; ex: number; ey: number } | null = null;
+let drag: { x: number; y: number; ex: number; ey: number; rx: number; ry: number } | null = null;
 let selCap: HTMLDivElement | null = null;
 
 function layout() {
@@ -104,36 +104,49 @@ function snap(x0: number, y0: number, x1: number, y1: number) {
   while (len > 0 && (x0 + ux * len < 0 || y0 + uy * len < 0 || x0 + ux * len >= puzzle.size || y0 + uy * len >= puzzle.size)) len--;
   return { x: x0 + ux * len, y: y0 + uy * len };
 }
-function trySelect(x0: number, y0: number, x1: number, y1: number) {
-  const hit: Placed | null = puzzle.select(x0, y0, x1, y1);
+/** Try a selection. If the snapped line misses, a sloppy drag also counts for the next-nearest direction. */
+function trySelect(x0: number, y0: number, x1: number, y1: number, rx = x1, ry = y1) {
+  let hit: Placed | null = puzzle.select(x0, y0, x1, y1);
+  if (!hit && (rx !== x1 || ry !== y1)) {
+    const a = Math.atan2(ry - y0, rx - x0), len = Math.max(Math.abs(rx - x0), Math.abs(ry - y0));
+    const dirs = [0, 1, 2, 3, 4, 5, 6, 7].map(i => i * Math.PI / 4)
+      .sort((p, q) => angDist(p, a) - angDist(q, a)).slice(1, 2);
+    for (const d of dirs) {
+      const ux = Math.round(Math.cos(d)), uy = Math.round(Math.sin(d));
+      for (const l of [len, len - 1, len + 1]) {
+        const ex = x0 + ux * l, ey = y0 + uy * l;
+        if (l < 1 || ex < 0 || ey < 0 || ex >= puzzle.size || ey >= puzzle.size) continue;
+        hit = puzzle.select(x0, y0, ex, ey);
+        if (hit) break;
+      }
+      if (hit) break;
+    }
+  }
   if (hit) {
     foundOrder.push(hit.word);
     sfx('found', foundOrder.length);
     banner(hit.word);
     drawCaps(); drawWords(); hud();
     if (puzzle.done) finishSearch();
+    return true;
   } else if (Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) > 0) sfx('wrong');
+  return false;
 }
+const angDist = (p: number, q: number) => { const d = Math.abs(p - q) % (2 * Math.PI); return Math.min(d, 2 * Math.PI - d); };
 let lastLen = 0;
 $('board').addEventListener('pointerdown', e => {
   if (state !== 'play' || mode !== 'search') return;
   e.preventDefault(); unlock();
   const c = cellFromPoint(e); if (!c.inside) return;
   cursor.show = false;
-  if (anchor && (anchor.x !== c.x || anchor.y !== c.y)) {
-    // second tap of tap-tap selection
-    const s = snap(anchor.x, anchor.y, c.x, c.y);
-    const a = anchor; anchor = null; drawSel();
-    trySelect(a.x, a.y, s.x, s.y);
-    return;
-  }
-  drag = { x: c.x, y: c.y, ex: c.x, ey: c.y }; lastLen = 0;
+  drag = { x: c.x, y: c.y, ex: c.x, ey: c.y, rx: c.x, ry: c.y }; lastLen = 0;
   $('board').setPointerCapture(e.pointerId);
   sfx('tick', 0); drawSel();
 });
 $('board').addEventListener('pointermove', e => {
   if (!drag) return;
   const c = cellFromPoint(e), s = snap(drag.x, drag.y, c.x, c.y);
+  drag.rx = c.x; drag.ry = c.y;
   if (s.x !== drag.ex || s.y !== drag.ey) {
     drag.ex = s.x; drag.ey = s.y;
     const len = Math.max(Math.abs(s.x - drag.x), Math.abs(s.y - drag.y));
@@ -145,12 +158,17 @@ function endDrag() {
   if (!drag) return;
   const d = drag; drag = null;
   if (d.ex === d.x && d.ey === d.y) {
-    // a tap: remember it as the first letter (tap the same letter again to cancel)
-    anchor = anchor && anchor.x === d.x && anchor.y === d.y ? null : { x: d.x, y: d.y };
+    // a tap: the first letter, or the last letter after an earlier tap (tap the same letter again to cancel)
+    if (anchor && (anchor.x !== d.x || anchor.y !== d.y)) {
+      const s = snap(anchor.x, anchor.y, d.x, d.y), a = anchor; anchor = null; drawSel();
+      if (!trySelect(a.x, a.y, s.x, s.y, d.x, d.y)) { anchor = { x: d.x, y: d.y }; drawSel(); }
+      return;
+    }
+    anchor = anchor ? null : { x: d.x, y: d.y };
     drawSel(); return;
   }
   anchor = null; drawSel();
-  trySelect(d.x, d.y, d.ex, d.ey);
+  trySelect(d.x, d.y, d.ex, d.ey, d.rx, d.ry);
 }
 $('board').addEventListener('pointerup', endDrag);
 $('board').addEventListener('pointercancel', () => { drag = null; drawSel(); });
@@ -224,7 +242,8 @@ function checkScram() {
 }
 function scramHint() {
   if (state !== 'play' || mode !== 'scram') return;
-  if (!scram.hint()) { sfx('wrong'); return; }
+  let known = 0; while (known < slots.length && slots[known].ch === scram.word[known]) known++;
+  if (!scram.hint(known)) { sfx('wrong'); return; }
   sfx('hint'); giveHints(); renderScram();
   if (slots.length === scram.word.length) setTimeout(checkScram, 120);
 }
@@ -381,7 +400,7 @@ addEventListener('keydown', e => {
     const mv: Record<string, [number, number]> = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] };
     if (k in mv) {
       e.preventDefault();
-      if (cursor.show) { cursor.x = Math.max(0, Math.min(puzzle.size - 1, cursor.x + mv[k][0])); cursor.y = Math.max(0, Math.min(puzzle.size - 1, cursor.y + mv[k][1])); }
+      cursor.x = Math.max(0, Math.min(puzzle.size - 1, cursor.x + mv[k][0])); cursor.y = Math.max(0, Math.min(puzzle.size - 1, cursor.y + mv[k][1]));
       cursor.show = true; drawSel(); return;
     }
     if (k === ' ' || k === 'enter') {

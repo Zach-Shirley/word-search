@@ -30,8 +30,16 @@ export class Puzzle {
       const pool = shuffle(theme.words.filter(w => w.length <= cfg.size), r).slice(0, cfg.count);
       if (this.tryBuild(pool.sort((a, b) => b.length - a.length), cfg.dirs, r)) break;
     }
-    // fill the gaps
-    for (let y = 0; y < this.size; y++) for (let x = 0; x < this.size; x++) if (!this.grid[y][x]) this.grid[y][x] = FILL[Math.floor(r() * FILL.length)];
+    // fill the gaps, then re-roll any filler letters that spell a rude word or a second copy of a listed word
+    const free: [number, number][] = [];
+    for (let y = 0; y < this.size; y++) for (let x = 0; x < this.size; x++) if (!this.grid[y][x]) { free.push([x, y]); this.grid[y][x] = FILL[Math.floor(r() * FILL.length)]; }
+    const isFree = new Set(free.map(([x, y]) => y * this.size + x));
+    const avoid = [...BLOCK, ...this.words.map(w => w.word)];
+    for (let pass = 0; pass < 200; pass++) {
+      const bad = findWords(this.grid, avoid).filter(cells => cells.some(([x, y]) => isFree.has(y * this.size + x)));
+      if (!bad.length) break;
+      for (const cells of bad) for (const [x, y] of cells) if (isFree.has(y * this.size + x)) this.grid[y][x] = FILL[Math.floor(r() * FILL.length)];
+    }
     this.words.sort((a, b) => a.word.localeCompare(b.word));
   }
   private tryBuild(list: string[], dirs: [number, number][], r: () => number) {
@@ -86,6 +94,25 @@ export class Puzzle {
   get done() { return this.words.every(w => w.found); }
   get foundCount() { return this.words.filter(w => w.found).length; }
 }
+// rude words that random filler letters must never spell out
+const BLOCK = ['FAG', 'CUM', 'RAPE', 'NAZI', 'SEX', 'FUCK', 'FUK', 'SHIT', 'PISS', 'CUNT', 'DICK', 'COCK', 'TIT', 'ASS', 'PENIS', 'SLUT', 'WHORE', 'PORN', 'BUTT', 'POOP', 'KKK', 'NIG', 'DIE', 'KILL', 'GAY', 'HOMO', 'JIZZ', 'TWAT', 'FART', 'PUS', 'BOOB', 'DAMN', 'WTF', 'HELL'];
+/** Every straight-line occurrence (8 directions) of any of the words, as lists of cells. */
+export function findWords(grid: string[][], words: string[]) {
+  const n = grid.length, out: [number, number][][] = [];
+  const dirs = [[1, 0], [0, 1], [1, 1], [1, -1], [-1, 0], [0, -1], [-1, -1], [-1, 1]];
+  for (const w of words) for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    if (grid[y][x] !== w[0]) continue;
+    for (const [dx, dy] of dirs) {
+      const ex = x + dx * (w.length - 1), ey = y + dy * (w.length - 1);
+      if (ex < 0 || ey < 0 || ex >= n || ey >= n) continue;
+      let ok = true;
+      for (let i = 1; i < w.length && ok; i++) if (grid[y + dy * i][x + dx * i] !== w[i]) ok = false;
+      if (ok) out.push(Array.from({ length: w.length }, (_, i) => [x + dx * i, y + dy * i] as [number, number]));
+    }
+  }
+  return out;
+}
+export { BLOCK };
 function covers(p: Placed, x: number, y: number) {
   for (let i = 0; i < p.word.length; i++) if (p.x + p.dx * i === x && p.y + p.dy * i === y) return true;
   return false;
@@ -105,7 +132,8 @@ export class Scramble {
   streak = 0;
   bestStreak = 0;
   solved = 0;
-  hintsUsed = 0;    // for the current word
+  hintsUsed = 0;    // letters given away at the start of the current word
+  hintCount = 0;    // hints asked for on the current word (each costs points)
   shown: string;
   private r: () => number;
   constructor(public theme: Theme, seed = Date.now()) {
@@ -126,13 +154,18 @@ export class Scramble {
     }
     const speed = Math.max(0, Math.round(50 - secs * 4));
     const mult = 1 + Math.min(4, this.streak) * 0.25;
-    const pts = Math.max(10, Math.round((100 + speed - this.hintsUsed * 30) * mult));
+    const pts = Math.max(10, Math.round((100 + speed - this.hintCount * 30) * mult));
     this.score += pts; this.solved++; this.streak++; this.bestStreak = Math.max(this.bestStreak, this.streak);
     this.next();
     return pts;
   }
-  /** The first `n` letters given away. */
-  hint() { if (this.done || this.hintsUsed >= this.word.length - 1) return 0; this.hintsUsed++; return this.hintsUsed; }
+  /** Give away one more letter. `known` = letters the player already has right, so the hint shows the next one. */
+  hint(known = 0) {
+    const have = Math.max(this.hintsUsed, Math.min(known, this.word.length));
+    if (this.done || have >= this.word.length - 1) return 0;
+    this.hintsUsed = have + 1; this.hintCount++;
+    return this.hintsUsed;
+  }
   skip() { if (this.done) return; this.streak = 0; this.next(); }
-  private next() { this.index++; this.hintsUsed = 0; if (!this.done) this.shown = scramble(this.word, this.r); }
+  private next() { this.index++; this.hintsUsed = 0; this.hintCount = 0; if (!this.done) this.shown = scramble(this.word, this.r); }
 }

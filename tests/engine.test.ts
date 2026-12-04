@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DIFFS, DIFF_CFG, Puzzle, SCRAMBLE_WORDS, Scramble, scramble, rng } from '../src/engine';
+import { BLOCK, DIFFS, DIFF_CFG, Puzzle, SCRAMBLE_WORDS, Scramble, findWords, scramble, rng } from '../src/engine';
 import { THEMES } from '../src/words';
 
 describe('word lists', () => {
@@ -68,5 +68,23 @@ describe('word scramble', () => {
     g.skip(); expect(g.streak).toBe(0);
     while (!g.done) g.guess(g.word, 5);
     expect(g.solved).toBe(SCRAMBLE_WORDS - 1);
+  });
+  it('filler letters never spell a rude word or a second copy of a listed word', () => {
+    for (const theme of THEMES) for (const diff of DIFFS) for (let seed = 1; seed <= 25; seed++) {
+      const p = new Puzzle(theme, diff, seed * 7717);
+      const wordCells = new Set(p.words.flatMap(w => Array.from({ length: w.word.length }, (_, i) => (w.y + w.dy * i) * p.size + w.x + w.dx * i)));
+      const bad = findWords(p.grid, [...BLOCK, ...p.words.map(w => w.word)]).filter(cells => cells.some(([x, y]) => !wordCells.has(y * p.size + x)));
+      expect(bad.map(c => c.map(([x, y]) => p.grid[y][x]).join(''))).toEqual([]);
+    }
+  }, 120000);
+  it('a scramble hint shows the next letter after the ones already typed right, and costs once', () => {
+    const s = new Scramble(THEMES[2], 5);
+    const w = s.word;
+    expect(s.hint(2)).toBe(3);          // typed two right letters: the hint reveals the third
+    expect(s.hintCount).toBe(1);
+    expect(s.hint(0)).toBe(4);
+    expect(s.hintCount).toBe(2);
+    expect(s.guess(w, 3)).toBeGreaterThan(0);
+    expect(s.hintsUsed).toBe(0);
   });
 });

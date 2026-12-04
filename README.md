@@ -1,6 +1,6 @@
 # Word Search
 
-**Status: Finished (v1.0, December 2026).** Playable on desktop and phones, installable, plays offline.
+**Status: Finished (v1.1, December 2026).** Playable on desktop and phones, installable, plays offline.
 
 Two word games in one. **Word Search** hides themed words in a letter grid: drag across each one to circle it. **Word Scramble** is the anagram race: ten jumbled words from a theme, unscrambled as fast as you can. There are twelve themes (animals, space, food, ocean, sports, weather, music, school, nature, games, the body and travel) and three puzzle sizes.
 
@@ -45,12 +45,14 @@ Vite and TypeScript with no runtime dependencies. The grid is plain HTML, with t
 
 ## Verification
 
-- `npm test` (6 tests):
+- `npm test` (8 tests):
   - every theme has 20+ valid words;
   - every theme and size places all its words on 25 seeds, spelled right, only in that size's allowed directions;
   - selecting finds a word end to end or backwards, ignores bent lines and doesn't count a word twice, and finding every word finishes the puzzle;
   - scrambles are real shuffles and never the answer;
-  - Scramble scoring covers speed, streaks, hints, skips and misses.
+  - Scramble scoring covers speed, streaks, hints, skips and misses;
+  - filler letters never spell a blocked rude word or a second copy of a listed word (900 puzzles);
+  - a Scramble hint reveals the letter after the ones already typed right.
 - Headless Chromium (Playwright):
   - how-to, menu and setup;
   - a Big puzzle solved with real mouse drags (one backwards), a tap-tap pick and a keyboard pick, after a wrong drag and a hint;
@@ -58,6 +60,7 @@ Vite and TypeScript with no runtime dependencies. The grid is plain HTML, with t
   - a full Scramble round played with typing, tile clicks, a hint, a skip and a wrong answer;
   - phone portrait and landscape with touch drags. The setup panel, grid and word list fit without overlapping.
   - No console errors.
+- Haiku play-test on the live site (mouse, keyboard, phone touch). It found that the Pause and Hint buttons couldn't be clicked (a screen layer sat on top of them), that a Scramble hint erased typed letters, that a stray tap swallowed the next drag, that sloppy drags on short words missed, that real anagrams (AMONG for MANGO) were silently rejected, and that random filler letters could spell rude words or repeat listed words. v1.1 fixes all of these. The fixes were re-checked in headless Chromium.
 - Not tested: real phones and how the music sounds on phone speakers.
 
 ## Known limitations
