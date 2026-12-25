@@ -58,8 +58,11 @@ html, body { margin: 0; height: 100%; background: radial-gradient(circle at 30% 
 .level:disabled { opacity: 0.6; cursor: default; filter: saturate(0.4); }
 .end-stars { text-align: center; font-size: 40px; color: #ffd166; letter-spacing: 6px; }
 @media (max-width: 600px) { .pill.dim { display: none; } }
-.panel-head { position: relative; display: flex; align-items: center; justify-content: center; min-height: 40px; }
-.panel-head .btn { position: absolute; left: 0; top: 50%; transform: translateY(-50%); }
+/* Back | title | equal spacer: the title stays centred and wraps instead of running under Back */
+.panel-head { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; column-gap: 8px; min-height: 40px; }
+.panel-head .btn { grid-column: 1; justify-self: start; white-space: nowrap; }
+.panel-head h2 { grid-column: 2; min-width: 0; text-align: center; }
+@media (max-width: 420px) { .panel-head { grid-template-columns: auto 1fr; } .panel-head h2 { font-size: 22px; } }   /* long setup titles get the room right of Back */
 .level .lock { font-size: 12px; color: #fff; font-weight: 700; }
 @media (max-height: 520px) {
   .overlay { padding: 8px; }
