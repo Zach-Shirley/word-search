@@ -1,10 +1,12 @@
 // All sound is synthesised with Web Audio: no audio files.
 // Music: an original, mellow electric-piano loop with soft brushed drums.
 
+import { load, save } from './storage';
+
 let ctx: AudioContext | null = null;
 let master: GainNode, sfxBus: GainNode, musicBus: GainNode, verb: ConvolverNode;
 const KEY = 'word-search';
-const prefs = { music: localStorage.getItem(`${KEY}.music`) !== '0', sfx: localStorage.getItem(`${KEY}.sfx`) !== '0' };
+const prefs = { music: load(`${KEY}.music`) !== '0', sfx: load(`${KEY}.sfx`) !== '0' };
 const MUSIC_VOL = 0.32;
 
 function ensure() {
@@ -29,11 +31,11 @@ export function unlock() {
 }
 export const getPrefs = () => ({ ...prefs });
 export function setMusic(on: boolean) {
-  prefs.music = on; localStorage.setItem(`${KEY}.music`, on ? '1' : '0');
+  prefs.music = on; save(`${KEY}.music`, on ? '1' : '0');
   if (ctx) musicBus.gain.setTargetAtTime(on ? MUSIC_VOL : 0, ctx.currentTime, 0.1);
 }
 export function setSfx(on: boolean) {
-  prefs.sfx = on; localStorage.setItem(`${KEY}.sfx`, on ? '1' : '0');
+  prefs.sfx = on; save(`${KEY}.sfx`, on ? '1' : '0');
   if (ctx) sfxBus.gain.setTargetAtTime(on ? 0.8 : 0, ctx.currentTime, 0.05);
 }
 

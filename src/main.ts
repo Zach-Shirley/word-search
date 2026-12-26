@@ -2,6 +2,7 @@ import './style.css';
 import { DIFFS, DIFF_CFG, Puzzle, SCRAMBLE_WORDS, Scramble, type Diff, type Placed } from './engine';
 import { THEMES, type Theme } from './words';
 import { getPrefs, setBusy, setMusic, setSfx, sfx, unlock } from './audio';
+import { load, save } from './storage';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const K = 'word-search';
@@ -11,9 +12,9 @@ const CAP_COLORS = ['#ffd24a', '#8fe08f', '#ff9ec7', '#9ad0ff', '#ffb36b', '#c9a
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 let mode: 'search' | 'scram' = 'search';
-let diff: Diff = (localStorage.getItem(`${K}.diff`) as Diff) || 'easy';
+let diff: Diff = (load(`${K}.diff`) as Diff) || 'easy';
 if (!DIFFS.includes(diff)) diff = 'easy';
-let themePick = localStorage.getItem(`${K}.theme`) || 'surprise';
+let themePick = load(`${K}.theme`) || 'surprise';
 let theme: Theme = THEMES[0];
 let puzzle = new Puzzle(THEMES[0], 'easy', 1);
 let scram = new Scramble(THEMES[0], 1);
@@ -297,10 +298,10 @@ function start() {
 function finishSearch() {
   state = 'over'; setBusy(false);
   const total = elapsed + penalty;
-  const key = `${K}.best.${diff}`, prev = Number(localStorage.getItem(key) || 0);
+  const key = `${K}.best.${diff}`, prev = Number(load(key) || 0);
   const isBest = !prev || total < prev;
-  if (isBest) localStorage.setItem(key, String(Math.round(total)));
-  localStorage.setItem(`${K}.solved`, String(Number(localStorage.getItem(`${K}.solved`) || 0) + 1));
+  if (isBest) save(key, String(Math.round(total)));
+  save(`${K}.solved`, String(Number(load(`${K}.solved`) || 0) + 1));
   sfx('done'); if (isBest && prev) sfx('best');
   setTimeout(() => {
     $('end-title').textContent = 'All found!';
@@ -313,8 +314,8 @@ function finishSearch() {
 }
 function finishScram() {
   state = 'over'; setBusy(false);
-  const key = `${K}.scrambleBest`, prev = Number(localStorage.getItem(key) || 0), isBest = scram.score > prev;
-  if (isBest) localStorage.setItem(key, String(scram.score));
+  const key = `${K}.scrambleBest`, prev = Number(load(key) || 0), isBest = scram.score > prev;
+  if (isBest) save(key, String(scram.score));
   sfx('done'); if (isBest && prev) sfx('best');
   setTimeout(() => {
     $('end-title').textContent = scram.solved === SCRAMBLE_WORDS ? 'All unscrambled!' : 'Round over';
@@ -344,10 +345,10 @@ function syncToggles() {
 function openMenu() {
   state = 'menu'; setBusy(false);
   $('hud').hidden = true; $('search').hidden = true; $('scram').hidden = true;
-  const solved = Number(localStorage.getItem(`${K}.solved`) || 0), sb = Number(localStorage.getItem(`${K}.scrambleBest`) || 0);
+  const solved = Number(load(`${K}.solved`) || 0), sb = Number(load(`${K}.scrambleBest`) || 0);
   const parts = [];
   if (solved) parts.push(`Puzzles solved ${solved}`);
-  for (const d of DIFFS) { const b = Number(localStorage.getItem(`${K}.best.${d}`) || 0); if (b) parts.push(`${DIFF_NAME[d]} best ${fmt(b)}`); }
+  for (const d of DIFFS) { const b = Number(load(`${K}.best.${d}`) || 0); if (b) parts.push(`${DIFF_NAME[d]} best ${fmt(b)}`); }
   if (sb) parts.push(`Scramble best ${sb}`);
   $('records').textContent = parts.join(' · ');
   syncToggles();
@@ -364,12 +365,12 @@ function openSetup(m: 'search' | 'scram') {
 }
 $('diffs').addEventListener('click', e => {
   const b = (e.target as HTMLElement).closest('[data-diff]') as HTMLElement | null; if (!b) return;
-  unlock(); sfx('click'); diff = b.dataset.diff as Diff; localStorage.setItem(`${K}.diff`, diff);
+  unlock(); sfx('click'); diff = b.dataset.diff as Diff; save(`${K}.diff`, diff);
   $('diffs').querySelectorAll('.choice').forEach(c => c.setAttribute('aria-pressed', String((c as HTMLElement).dataset.diff === diff)));
 });
 $('themes').addEventListener('click', e => {
   const b = (e.target as HTMLElement).closest('[data-theme]') as HTMLElement | null; if (!b) return;
-  unlock(); sfx('click'); themePick = b.dataset.theme!; localStorage.setItem(`${K}.theme`, themePick);
+  unlock(); sfx('click'); themePick = b.dataset.theme!; save(`${K}.theme`, themePick);
   $('themes').querySelectorAll('.choice').forEach(c => c.setAttribute('aria-pressed', String((c as HTMLElement).dataset.theme === themePick)));
 });
 
@@ -379,7 +380,7 @@ click('go-scram', () => openSetup('scram'));
 click('setup-back', openMenu);
 click('start', start);
 click('how-btn', () => show('how'));
-click('how-close', () => { localStorage.setItem(`${K}.seenHow`, '1'); openMenu(); });
+click('how-close', () => { save(`${K}.seenHow`, '1'); openMenu(); });
 click('pause', pause);
 click('resume', resume);
 click('restart', start);
@@ -387,9 +388,9 @@ click('quit', openMenu);
 click('end-primary', start);
 click('end-secondary', openMenu);
 $('h-hint').addEventListener('click', () => { unlock(); if (mode === 'search') searchHint(); else scramHint(); ($('h-hint') as HTMLElement).blur(); });
-$('s-hint').addEventListener('click', () => { unlock(); scramHint(); });
+$('s-hint').addEventListener('click', () => { unlock(); scramHint(); ($('s-hint') as HTMLElement).blur(); });
 $('s-clear').addEventListener('click', () => { unlock(); clearTiles(); sfx('back'); });
-$('s-skip').addEventListener('click', () => { unlock(); scramSkip(); });
+$('s-skip').addEventListener('click', () => { unlock(); scramSkip(); ($('s-skip') as HTMLElement).blur(); });
 $('music-btn').addEventListener('click', () => { unlock(); setMusic(!getPrefs().music); syncToggles(); });
 $('sfx-btn').addEventListener('click', () => { unlock(); setSfx(!getPrefs().sfx); syncToggles(); sfx('click'); });
 
@@ -425,7 +426,7 @@ addEventListener('keydown', e => {
   if (k === 'escape' || (k === 'p' && mode === 'search')) {
     if (state === 'play') return pause();
     if (state === 'paused') return resume();
-    if (k === 'escape' && !$('how').hidden) { localStorage.setItem(`${K}.seenHow`, '1'); return openMenu(); }
+    if (k === 'escape' && !$('how').hidden) { save(`${K}.seenHow`, '1'); return openMenu(); }
     if (k === 'escape' && !$('setup').hidden) return openMenu();
     if (k === 'escape' && !$('end').hidden) return openMenu();
   }
@@ -434,7 +435,7 @@ addEventListener('keydown', e => {
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 addEventListener('blur', () => pause());
 
-if (!localStorage.getItem(`${K}.seenHow`)) { openMenu(); show('how'); } else openMenu();
+if (!load(`${K}.seenHow`)) { openMenu(); show('how'); } else openMenu();
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   addEventListener('load', () => navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {}));
