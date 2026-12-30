@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BLOCK, DIFFS, DIFF_CFG, Puzzle, SCRAMBLE_WORDS, Scramble, findWords, scramble, rng } from '../src/engine';
 import { THEMES } from '../src/words';
+import { RIDDLES, RIDDLE_TOTAL, pickRiddle } from '../src/riddles';
 
 describe('word lists', () => {
   it('every theme has at least 20 different A–Z words of 3–9 letters', () => {
@@ -86,5 +87,32 @@ describe('word scramble', () => {
     expect(s.hintCount).toBe(2);
     expect(s.guess(w, 3)).toBeGreaterThan(0);
     expect(s.hintsUsed).toBe(0);
+  });
+});
+
+describe('mystery words', () => {
+  it('every theme has riddles, each answer is used once, fits the small grid and is not given away by its clue', () => {
+    const all = THEMES.flatMap(t => RIDDLES[t.id]);
+    expect(all.length).toBe(RIDDLE_TOTAL);
+    expect(new Set(all.map(x => x.word)).size).toBe(all.length);
+    for (const x of all) { expect(x.word).toMatch(/^[A-Z]{3,8}$/); expect(x.clue.toUpperCase()).not.toContain(x.word); expect(x.pic.length).toBeGreaterThan(0); }
+  });
+  it('hides every answer in every size, off the list, once, and it is optional', () => {
+    for (const t of THEMES) for (const x of RIDDLES[t.id]) for (const d of DIFFS) for (let seed = 1; seed <= 4; seed++) {
+      const p = new Puzzle(t, d, seed * 6007, x.word);
+      expect(p.words.length, `${x.word} ${d}`).toBe(DIFF_CFG[d].count);
+      expect(p.words.some(w => w.word.includes(x.word))).toBe(false);
+      expect(findWords(p.grid, [x.word]).length, `${x.word} ${d}`).toBeGreaterThan(0);   // a chance second copy counts too
+      for (const w of [...p.words]) p.select(w.x, w.y, w.x + w.dx * (w.word.length - 1), w.y + w.dy * (w.word.length - 1));
+      expect(p.done).toBe(true);
+      const m = p.secret!;
+      expect(p.select(m.x, m.y, m.x + m.dx * (m.word.length - 1), m.y + m.dy * (m.word.length - 1))).toBe(m);
+    }
+  }, 120000);
+  it('unsolved riddles come first', () => {
+    const solved = new Set(RIDDLES.food.slice(1).map(x => x.word));
+    for (let i = 0; i < 20; i++) expect(pickRiddle('food', solved, Math.random).word).toBe(RIDDLES.food[0].word);
+    solved.add(RIDDLES.food[0].word);
+    expect(RIDDLES.food).toContain(pickRiddle('food', solved, Math.random));
   });
 });

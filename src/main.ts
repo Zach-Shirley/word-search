@@ -1,6 +1,7 @@
 import './style.css';
 import { DIFFS, DIFF_CFG, Puzzle, SCRAMBLE_WORDS, Scramble, type Diff, type Placed } from './engine';
 import { THEMES, type Theme } from './words';
+import { RIDDLES, RIDDLE_TOTAL, pickRiddle, type Riddle } from './riddles';
 import { getPrefs, setBusy, setMusic, setSfx, sfx, unlock } from './audio';
 import { load, save } from './storage';
 
@@ -22,6 +23,9 @@ let state: 'menu' | 'play' | 'paused' | 'over' = 'menu';
 let elapsed = 0, penalty = 0, wordTime = 0, hints = 0;
 let last = performance.now();
 let lastTheme = '';
+let riddle: Riddle | null = null, letterShown = false, listDone = false, bestLine = '';
+const album = new Set((load(`${K}.album`) || '').split(',').filter(Boolean));
+let teaching = false;   // the first puzzle ever shows how to drag
 
 // ---------- Word Search board ----------
 let cellPx = 40;
@@ -34,7 +38,7 @@ function layout() {
   if (mode !== 'search' || state === 'menu') return;
   const n = puzzle.size, tall = innerWidth / innerHeight < 1.25;
   const availW = tall ? innerWidth - 44 : innerWidth - 300;
-  const availH = tall ? innerHeight - 62 - 130 : innerHeight - 64 - 44;
+  const availH = tall ? innerHeight - 62 - 206 : innerHeight - 64 - 44;
   cellPx = Math.max(22, Math.floor(Math.min(availW, availH, 640) / n));
   const b = $('board');
   b.style.gridTemplateColumns = `repeat(${n}, ${cellPx}px)`;
@@ -72,6 +76,9 @@ function drawCaps() {
     if (!w.found) return;
     b.appendChild(capFor(w.x, w.y, w.x + w.dx * (w.word.length - 1), w.y + w.dy * (w.word.length - 1), CAP_COLORS[foundOrder.indexOf(w.word) % CAP_COLORS.length] ?? CAP_COLORS[i % CAP_COLORS.length]));
   });
+  const m = puzzle.secret;
+  if (m?.found) b.appendChild(capFor(m.x, m.y, m.x + m.dx * (m.word.length - 1), m.y + m.dy * (m.word.length - 1), '', 'cap secret'));
+  if (teaching) { const w = puzzle.words[0]; b.appendChild(capFor(w.x, w.y, w.x + w.dx * (w.word.length - 1), w.y + w.dy * (w.word.length - 1), '', 'cap demo')); }
   selCap = null;
   drawSel();
 }
@@ -87,6 +94,14 @@ function drawSel() {
 }
 function drawWords() {
   const w = $('words');
+  const m = puzzle.secret;
+  $('clue').hidden = !m;
+  if (m && riddle) {
+    $('clue-pic').textContent = m.found ? riddle.pic : '❓';
+    $('clue-text').textContent = riddle.clue;
+    $('clue-word').innerHTML = [...m.word].map((c, i) => `<i>${m.found || (letterShown && !i) ? c : ''}</i>`).join('');
+    $('clue-done').hidden = !listDone || m.found;
+  }
   w.innerHTML = `<h3>${theme.emoji} Find these</h3>` + [...puzzle.words].sort((a, b) => a.word.localeCompare(b.word))
     .map(p => `<span class="wchip${p.found ? ' found' : ''}">${p.word}</span>`).join('');
 }
@@ -123,7 +138,16 @@ function trySelect(x0: number, y0: number, x1: number, y1: number, rx = x1, ry =
       if (hit) break;
     }
   }
+  if (hit && hit === puzzle.secret) {
+    const isNew = !album.has(hit.word);
+    album.add(hit.word); save(`${K}.album`, [...album].join(','));
+    sfx('best'); banner(`${riddle!.pic} ${hit.word}! ${isNew ? 'New picture' : 'Solved'}`);
+    drawCaps(); drawWords(); hud();
+    if (listDone) endSearch();
+    return true;
+  }
   if (hit) {
+    teaching = false;
     foundOrder.push(hit.word);
     sfx('found', foundOrder.length);
     banner(hit.word);
@@ -177,7 +201,14 @@ $('board').addEventListener('pointercancel', () => { drag = null; drawSel(); });
 function searchHint() {
   if (state !== 'play' || mode !== 'search') return;
   const left = puzzle.words.filter(w => !w.found);
-  if (!left.length) return;
+  if (!left.length) {
+    // only the mystery word is left: first its first letter, then where it starts. No time to lose by now.
+    const m = puzzle.secret; if (!m || m.found) return;
+    sfx('hint');
+    if (!letterShown) { letterShown = true; drawWords(); return; }
+    const el = cellEl(m.x, m.y); el.classList.remove('hint'); void el.offsetWidth; el.classList.add('hint');
+    return;
+  }
   const w = left[Math.floor(Math.random() * left.length)];
   penalty += 15; hints++;
   const el = cellEl(w.x, w.y); el.classList.remove('hint'); void el.offsetWidth; el.classList.add('hint');
@@ -260,7 +291,7 @@ $('slots').addEventListener('click', () => backTile());
 function frame(now: number) {
   requestAnimationFrame(frame);
   const dt = Math.max(0, Math.min(0.25, (now - last) / 1000)); last = now;
-  if (state === 'play') { elapsed += dt; wordTime += dt; }
+  if (state === 'play') { if (!listDone) elapsed += dt; wordTime += dt; }
   if (state === 'play' || state === 'paused') $('h-time').textContent = fmt(elapsed + penalty);
 }
 requestAnimationFrame(frame);
@@ -281,7 +312,7 @@ function pickTheme() {
 }
 function start() {
   theme = pickTheme(); lastTheme = theme.id;
-  elapsed = 0; penalty = 0; hints = 0; anchor = null; drag = null; foundOrder.length = 0;
+  elapsed = 0; penalty = 0; hints = 0; anchor = null; drag = null; foundOrder.length = 0; listDone = false; letterShown = false;
   cursor = { x: 0, y: 0, show: false };
   state = 'play';
   hideAll();
@@ -289,25 +320,39 @@ function start() {
   $('search').hidden = mode !== 'search'; $('scram').hidden = mode !== 'scram';
   document.body.classList.toggle('in-search', mode === 'search');
   setBusy(true);
-  if (mode === 'search') { puzzle = new Puzzle(theme, diff, (Math.random() * 1e9) | 0); buildBoard(); }
+  if (mode === 'search') {
+    riddle = pickRiddle(theme.id, album, Math.random);
+    puzzle = new Puzzle(theme, diff, (Math.random() * 1e9) | 0, riddle.word);
+    teaching = !load(`${K}.solved`);
+    buildBoard();
+  }
   else { scram = new Scramble(theme, (Math.random() * 1e9) | 0); buildScram(); }
-  banner(mode === 'search' ? `${theme.emoji} ${theme.name}: find ${puzzle.words.length} words` : `${theme.emoji} ${theme.name} scramble`);
+  banner(mode === 'search' ? teaching ? `Drag across ${puzzle.words[0].word}` : `${theme.emoji} ${theme.name}: find ${puzzle.words.length} words` : `${theme.emoji} ${theme.name} scramble`);
   last = performance.now();
   hud();
 }
+/** Every listed word is found: the time stops and counts. The mystery word can still be hunted, with no clock. */
 function finishSearch() {
-  state = 'over'; setBusy(false);
+  listDone = true;
   const total = elapsed + penalty;
   const key = `${K}.best.${diff}`, prev = Number(load(key) || 0);
   const isBest = !prev || total < prev;
   if (isBest) save(key, String(Math.round(total)));
   save(`${K}.solved`, String(Number(load(`${K}.solved`) || 0) + 1));
+  bestLine = isBest ? (prev ? `New best time! (was ${fmt(prev)})` : 'First one done!') : `Your best for ${DIFF_NAME[diff]} is ${fmt(prev)}.`;
   sfx('done'); if (isBest && prev) sfx('best');
+  if (puzzle.secret && !puzzle.secret.found) { banner('List done! Now the mystery word'); drawWords(); return; }
+  endSearch();
+}
+function endSearch() {
+  state = 'over'; setBusy(false);
+  const total = elapsed + penalty, m = puzzle.secret;
   setTimeout(() => {
+    $('end-pic').textContent = m?.found ? riddle!.pic : '';
     $('end-title').textContent = 'All found!';
     $('end-score').textContent = fmt(total);
     $('end-text').innerHTML = `${theme.emoji} ${theme.name} · ${DIFF_NAME[diff]} · ${puzzle.words.length} words${hints ? ` · ${hints} hint${hints === 1 ? '' : 's'} (+${hints * 15} s)` : ''}<br>` +
-      (isBest ? (prev ? `New best time! (was ${fmt(prev)})` : 'First one done!') : `Your best for ${DIFF_NAME[diff]} is ${fmt(prev)}.`);
+      `${bestLine}<br>` + (m?.found ? `Mystery word: <b>${m.word}</b> · album ${album.size}/${RIDDLE_TOTAL}` : 'The mystery word got away. It will be back!');
     $('end-primary').textContent = 'Next puzzle';
     show('end');
   }, 700);
@@ -318,6 +363,7 @@ function finishScram() {
   if (isBest) save(key, String(scram.score));
   sfx('done'); if (isBest && prev) sfx('best');
   setTimeout(() => {
+    $('end-pic').textContent = '';
     $('end-title').textContent = scram.solved === SCRAMBLE_WORDS ? 'All unscrambled!' : 'Round over';
     $('end-score').textContent = String(scram.score);
     $('end-text').innerHTML = `${theme.emoji} ${theme.name} · ${scram.solved}/${SCRAMBLE_WORDS} words · best streak ${scram.bestStreak} · ${fmt(elapsed)}<br>` +
@@ -330,7 +376,7 @@ function pause() { if (state !== 'play') return; state = 'paused'; setBusy(false
 function resume() { if (state !== 'paused') return; state = 'play'; setBusy(true); hideAll(); last = performance.now(); }
 
 // ---------- overlays ----------
-const OVERLAYS = ['menu', 'setup', 'how', 'paused', 'end'];
+const OVERLAYS = ['album', 'menu', 'setup', 'how', 'paused', 'end'];
 function show(id: string) {
   for (const o of OVERLAYS) $(o).hidden = o !== id;
   if (id === 'end') (document.activeElement as HTMLElement | null)?.blur();
@@ -351,8 +397,14 @@ function openMenu() {
   for (const d of DIFFS) { const b = Number(load(`${K}.best.${d}`) || 0); if (b) parts.push(`${DIFF_NAME[d]} best ${fmt(b)}`); }
   if (sb) parts.push(`Scramble best ${sb}`);
   $('records').textContent = parts.join(' · ');
+  $('album-btn').textContent = `🖼 Mystery album ${album.size}/${RIDDLE_TOTAL}`;
   syncToggles();
   show('menu');
+}
+function openAlbum() {
+  $('album-count').textContent = `${album.size} of ${RIDDLE_TOTAL} found. Every puzzle hides one more word, with a riddle to help.`;
+  $('album-list').innerHTML = THEMES.map(t => `<div class="album-row"><b>${t.emoji} ${t.name}</b><div>${RIDDLES[t.id].map(x => album.has(x.word) ? `<span class="got"><i>${x.pic}</i><small>${x.word}</small></span>` : '<span><i>?</i></span>').join('')}</div></div>`).join('');
+  show('album');
 }
 function openSetup(m: 'search' | 'scram') {
   mode = m;
@@ -379,6 +431,9 @@ click('go-search', () => openSetup('search'));
 click('go-scram', () => openSetup('scram'));
 click('setup-back', openMenu);
 click('start', start);
+click('album-btn', openAlbum);
+click('album-close', openMenu);
+click('clue-done', () => { if (listDone && state === 'play') endSearch(); });
 click('how-btn', () => show('how'));
 click('how-close', () => { save(`${K}.seenHow`, '1'); openMenu(); });
 click('pause', pause);
@@ -427,7 +482,7 @@ addEventListener('keydown', e => {
     if (state === 'play') return pause();
     if (state === 'paused') return resume();
     if (k === 'escape' && !$('how').hidden) { save(`${K}.seenHow`, '1'); return openMenu(); }
-    if (k === 'escape' && !$('setup').hidden) return openMenu();
+    if (k === 'escape' && (!$('setup').hidden || !$('album').hidden)) return openMenu();
     if (k === 'escape' && !$('end').hidden) return openMenu();
   }
   if (!$('end').hidden && k === 'enter' && document.activeElement === document.body) { e.preventDefault(); $('end-primary').click(); }
@@ -435,7 +490,7 @@ addEventListener('keydown', e => {
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 addEventListener('blur', () => pause());
 
-if (!load(`${K}.seenHow`)) { openMenu(); show('how'); } else openMenu();
+openMenu();
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   addEventListener('load', () => navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {}));

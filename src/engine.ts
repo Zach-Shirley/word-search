@@ -23,11 +23,14 @@ export class Puzzle {
   grid: string[][] = [];
   words: Placed[] = [];
   size: number;
-  constructor(public theme: Theme, public diff: Diff, seed = Date.now()) {
+  /** A word hidden off the list, found from its riddle. It never counts towards finishing the puzzle. */
+  secret: Placed | null = null;
+  constructor(public theme: Theme, public diff: Diff, seed = Date.now(), secret = '') {
     const cfg = DIFF_CFG[diff], r = rng(seed);
     this.size = cfg.size;
     for (let attempt = 0; attempt < 60; attempt++) {
-      const pool = shuffle(theme.words.filter(w => w.length <= cfg.size), r).slice(0, cfg.count);
+      const pool = shuffle(theme.words.filter(w => w.length <= cfg.size && !(secret && w.includes(secret))), r).slice(0, cfg.count);
+      if (secret) pool.push(secret);
       if (this.tryBuild(pool.sort((a, b) => b.length - a.length), cfg.dirs, r)) break;
     }
     // fill the gaps, then re-roll any filler letters that spell a rude word or a second copy of a listed word
@@ -40,6 +43,7 @@ export class Puzzle {
       if (!bad.length) break;
       for (const cells of bad) for (const [x, y] of cells) if (isFree.has(y * this.size + x)) this.grid[y][x] = FILL[Math.floor(r() * FILL.length)];
     }
+    if (secret) { this.secret = this.words.find(w => w.word === secret) ?? null; this.words = this.words.filter(w => w.word !== secret); }
     this.words.sort((a, b) => a.word.localeCompare(b.word));
   }
   private tryBuild(list: string[], dirs: [number, number][], r: () => number) {
@@ -81,11 +85,12 @@ export class Puzzle {
     const l = this.line(x0, y0, x1, y1);
     if (!l || l.cells.length < 2) return null;
     const back = [...l.text].reverse().join('');
-    const hit = this.words.find(p => !p.found && (
+    const all = this.secret ? [...this.words, this.secret] : this.words;
+    const hit = all.find(p => !p.found && (
       (p.x === x0 && p.y === y0 && p.x + p.dx * (p.word.length - 1) === x1 && p.y + p.dy * (p.word.length - 1) === y1) ||
       (p.x === x1 && p.y === y1 && p.x + p.dx * (p.word.length - 1) === x0 && p.y + p.dy * (p.word.length - 1) === y0)));
     // also accept the same word spelled out somewhere else by chance
-    const any = hit ?? this.words.find(p => !p.found && (p.word === l.text || p.word === back));
+    const any = hit ?? all.find(p => !p.found && (p.word === l.text || p.word === back));
     if (!any) return null;
     any.found = true;
     if (!hit) { const fwd = any.word === l.text; any.x = fwd ? x0 : x1; any.y = fwd ? y0 : y1; any.dx = Math.sign(fwd ? x1 - x0 : x0 - x1); any.dy = Math.sign(fwd ? y1 - y0 : y0 - y1); }

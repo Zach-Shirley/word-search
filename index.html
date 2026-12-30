@@ -24,7 +24,14 @@
 
     <main class="screen" id="search" hidden>
       <div class="board-wrap"><div class="board" id="board"></div></div>
-      <div class="words" id="words"></div>
+      <div class="side">
+        <div class="clue" id="clue" hidden>
+          <span id="clue-pic">❓</span>
+          <div><small>Mystery word</small><p id="clue-text"></p><div class="blanks" id="clue-word"></div></div>
+          <button class="btn" id="clue-done" type="button" hidden>Finish ›</button>
+        </div>
+        <div class="words" id="words"></div>
+      </div>
     </main>
 
     <main class="screen scram" id="scram" hidden>
@@ -45,6 +52,7 @@
         <p class="tag">Hunt for hidden words, or race to unscramble them.</p>
         <button class="btn primary" id="go-search" type="button">🔎 Word Search</button>
         <button class="btn primary" id="go-scram" type="button">🔀 Word Scramble</button>
+        <button class="btn" id="album-btn" type="button">🖼 Mystery album</button>
         <button class="btn" id="how-btn" type="button">How to play</button>
         <div class="toggles">
           <button class="chip" id="music-btn" type="button" aria-pressed="true">♪ Music</button>
@@ -67,11 +75,21 @@
       </div>
     </section>
 
+    <section class="overlay" id="album" hidden>
+      <div class="panel wide">
+        <h2>Mystery album</h2>
+        <p class="tag" id="album-count"></p>
+        <div id="album-list"></div>
+        <button class="btn primary" id="album-close" type="button">Back</button>
+      </div>
+    </section>
+
     <section class="overlay" id="how" hidden>
       <div class="panel">
         <h2>How to play</h2>
         <ul class="how">
           <li><b>Word Search:</b> drag across the letters of a word from the list (or tap its first letter, then its last). Words go across and down; bigger puzzles also hide them diagonally and backwards.</li>
+          <li><b>Mystery word:</b> each puzzle hides one more word that is not on the list. Solve the riddle, find it, and its picture goes in your album. The clock stops when the list is done, so take your time.</li>
           <li>Keyboard: <b>arrows</b> move, <b>Space</b> marks the first letter, then <b>Space</b> again on the last. <b>H</b> gives a hint (+15 seconds).</li>
           <li><b>Word Scramble:</b> 10 jumbled words from a theme. Tap the letters (or type them) in the right order. Quick answers and streaks score more.</li>
           <li>In Scramble: <b>Backspace</b> takes a letter back, <b>1</b> is a hint (shows the next letter), <b>2</b> skips.</li>
@@ -92,6 +110,7 @@
 
     <section class="overlay" id="end" hidden>
       <div class="panel">
+        <div class="end-pic" id="end-pic"></div>
         <h2 id="end-title">All found!</h2>
         <p class="end-score" id="end-score"></p>
         <p class="tag" id="end-text"></p>

@@ -14,6 +14,7 @@ Two word games in one. **Word Search** hides themed words in a letter grid: drag
   - Small: 8×8, 6 words, across and down.
   - Medium: 10×10, 8 words, adds diagonals.
   - Big: 12×12, 10 words, adds backwards words.
+- **Mystery word:** every puzzle also hides one word that isn't on the list, with a riddle for a clue. Find it and its picture goes in your album (72 to collect). The clock stops when the list is done, so you can hunt it in your own time, or press Finish.
 - **Hint** flashes the first letter of a word you haven't found and adds 15 seconds to your time. Your best time for each size is saved.
 - **Word Scramble:** tap the letter tiles (or type them) in the right order. When the answer is full it's checked straight away.
   - Points: 100 for each word, plus up to 50 for speed, more for a streak, and 30 less for each hint.

@@ -140,8 +140,44 @@ html, body { margin: 0; height: 100%; background: radial-gradient(circle at 30% 
 .banner { top: 18%; }
 @media (max-height: 520px) { .themes { grid-template-columns: repeat(7, 1fr); } .themes .choice b { font-size: 11px; } .themes .choice span { font-size: 16px; } .screen { padding-top: 54px; } }
 
-body.in-search .banner { top: auto; bottom: 7%; font-size: clamp(22px, 5vw, 34px); }
+body.in-search .banner { top: auto; bottom: 5%; font-size: clamp(18px, 4vw, 26px); padding: 8px 20px; border-radius: 999px; background: rgba(8, 40, 44, .92); text-shadow: none; z-index: 6; }
 .hud .pill { white-space: nowrap; }
 @media (max-width: 520px) { .hud { gap: 6px; } .hud .pill { padding: 6px 11px; } }
 @media (max-height: 520px) { .words { display: grid; grid-template-columns: 1fr 1fr; max-width: 300px; gap: 4px; } .wchip { font-size: 12px; padding: 4px 9px; } .words h3 { grid-column: 1 / -1; } }
 .hud { z-index: 5; }
+
+/* mystery word */
+.side { display: flex; flex-direction: column; gap: 14px; width: 250px; }
+.clue { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; align-items: center; padding: 10px 12px; border-radius: 16px; background: rgba(255, 210, 74, .16); border: 1px solid rgba(255, 210, 74, .5); }
+.clue[hidden] { display: none; }
+.clue > span { font-size: 30px; }
+.clue small { font-size: 11px; font-weight: 800; color: var(--warm); text-transform: uppercase; letter-spacing: .06em; }
+.clue p { margin: 1px 0 5px; font-size: 15px; font-weight: 700; line-height: 1.25; }
+.clue .btn { grid-column: 1 / -1; padding: 8px 12px; font-size: 14px; }
+.clue .btn[hidden] { display: none; }
+.blanks { display: flex; gap: 3px; }
+.blanks i { width: 18px; height: 20px; border-bottom: 3px solid var(--warm); font-style: normal; font-weight: 900; font-size: 15px; text-align: center; line-height: 19px; }
+.cap.secret { background: linear-gradient(90deg, #ffd24a, #ff9ec7, #9ad0ff); opacity: .85; }
+.cap.demo { background: #ff9a3a; animation: demo 1.8s ease-in-out infinite; }
+@keyframes demo { 0% { clip-path: inset(0 100% 0 0 round 999px); opacity: .7; } 65%, 85% { clip-path: inset(0 0 0 0 round 999px); opacity: .7; } 100% { clip-path: inset(0 0 0 0 round 999px); opacity: 0; } }
+.end-pic { text-align: center; font-size: 60px; line-height: 1; }
+.end-pic:empty { display: none; }
+#album-list { overflow-y: auto; display: grid; gap: 8px; min-height: 0; }
+#album .panel { overflow: hidden; }
+.album-row b { font-size: 13px; color: var(--muted); }
+.album-row > div { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; margin-top: 3px; }
+.album-row span { display: grid; place-items: center; align-content: center; min-height: 54px; border-radius: 12px; background: rgba(255, 255, 255, .06); min-width: 0; }
+.album-row span i { font-style: normal; font-size: 22px; opacity: .35; }
+.album-row span.got { background: rgba(255, 210, 74, .2); }
+.album-row span.got i { opacity: 1; font-size: 26px; }
+.album-row small { font-size: 9px; font-weight: 800; }
+@media (max-aspect-ratio: 5/4) {
+  .side { width: min(100%, 520px); gap: 8px; }
+  .clue { grid-template-columns: auto 1fr auto; padding: 7px 12px; }
+  .clue .btn { grid-column: auto; }
+  .clue p { font-size: 14px; margin-bottom: 3px; }
+}
+@media (max-height: 520px) { .side { width: 290px; gap: 6px; } .clue { grid-template-columns: auto 1fr auto; padding: 6px 10px; } .clue .btn { grid-column: auto; } .clue p { font-size: 13px; margin-bottom: 2px; } .clue > span { font-size: 24px; } #menu #album-btn, #menu #how-btn { grid-column: auto; } }
+/* wide screens: messages sit in the top row, so they never cover a letter */
+@media (min-aspect-ratio: 5/4) { body.in-search .banner { top: 10px; bottom: auto; left: 62%; font-size: 18px; padding: 7px 16px; } }
+.clue .btn { white-space: nowrap; }
