@@ -181,3 +181,7 @@ body.in-search .banner { top: auto; bottom: 5%; font-size: clamp(18px, 4vw, 26px
 /* wide screens: messages sit in the top row, so they never cover a letter */
 @media (min-aspect-ratio: 5/4) { body.in-search .banner { top: 10px; bottom: auto; left: 62%; font-size: 18px; padding: 7px 16px; } }
 .clue .btn { white-space: nowrap; }
+/* scramble: messages use the same pill, clear of the instruction and the letters */
+body:not(.in-search) .banner { top: auto; bottom: 5%; font-size: clamp(16px, 4vw, 26px); padding: 8px 20px; border-radius: 999px; background: rgba(8, 40, 44, .92); text-shadow: none; z-index: 6; max-width: 94vw; white-space: normal; width: max-content; text-align: center; }
+@media (max-height: 520px) and (min-aspect-ratio: 5/4) { body:not(.in-search) .banner { top: 10px; bottom: auto; left: 57%; font-size: 15px; padding: 7px 16px; } }
+@media (max-aspect-ratio: 3/4) { body:not(.in-search) .banner { top: 52%; bottom: auto; } }
